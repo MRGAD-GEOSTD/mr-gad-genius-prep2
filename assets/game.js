@@ -394,27 +394,43 @@
 
   /* كل محطة على مكانها الحقيقي على خريطة قارتي آسيا وأوروبا — تأتي من questions.js */
   const ST_POS = (G.stages || []).map(function (st) { return (st.place && st.place.length === 2) ? st.place : [45, 25]; });
-  const EXAM_POS = [66.0, 44.0];
+  const EXAM_POS = [104.0, 66.5];
+
+  function markerFree(cx, cy, w, h) {
+    for (let i = 0; i < LBL_BOXES.length; i++) {
+      const b = LBL_BOXES[i];
+      if (Math.abs(cx - b[0]) < (w + b[2]) / 2 && Math.abs(cy - b[1]) < (h + b[3]) / 2) return false;
+    }
+    return true;
+  }
+  const MK_OFF = [[0, 0], [0, -36], [0, 36], [38, 0], [-38, 0], [38, -36], [-38, -36], [38, 36], [-38, 36],
+    [0, -64], [0, 64], [66, 0], [-66, 0], [66, -42], [-66, -42], [66, 42], [-66, 42], [0, -92], [0, 92]];
 
   function stationsSVG() {
-    const pts = ST_POS.concat([EXAM_POS]);
+    const pts = ST_POS.concat([EXAM_POS]).map(function (p) { return mdXY(p[0], p[1]); });
     const line = a => a.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' ');
-    let out = '<path d="' + line(pts) + '" fill="none" stroke="#cbb894" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 13"/>';
-    const donePts = pts.slice(0, Math.min(doneCount() + 1, pts.length));
-    if (donePts.length > 1) out += '<path d="' + line(donePts) + '" fill="none" stroke="#2E7D32" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>';
+    let out = '';
 
     G.stages.forEach(function (st, i) {
       const p = mdXY(ST_POS[i][0], ST_POS[i][1]), rec = S.stages[i], unlocked = stageUnlocked(i);
+      let mdx = 0, mdy = 0;
+      for (let k = 0; k < MK_OFF.length; k++) {
+        if (markerFree(p[0] + MK_OFF[k][0], p[1] + MK_OFF[k][1] + 10, 82, 76)) { mdx = MK_OFF[k][0]; mdy = MK_OFF[k][1]; break; }
+      }
       const isDone = !!(rec && rec.done), isNext = !rec && unlocked;
       const cls = 'st' + (isDone ? ' st-done' : '') + (isNext ? ' st-next' : '') + (unlocked ? '' : ' st-lock');
       const fill = isDone ? '#2E7D32' : (isNext ? '#F2C94C' : (unlocked ? '#ffffff' : '#e9e4d6'));
       const ink = isDone ? '#ffffff' : (isNext ? '#3b2f00' : (unlocked ? '#12364f' : '#5c6a73'));
       const lbl = st.short || st.t, fs = 12.4;
       const parts = lbl.length > 7 && lbl.indexOf(' ') > 0 ? lbl.split(' ') : [lbl];
+      const up = (i % 2 === 1);
+      const y1 = up ? -24 : 30, y2 = up ? -37 : 43;
+      const halo = ' stroke="#ffffff" stroke-width="3.4" paint-order="stroke" stroke-linejoin="round"';
       const lblSvg = parts.length > 1
-        ? '<text class="st-lbl" text-anchor="middle" font-size="11.6" font-weight="800" fill="' + (unlocked ? '#12364f' : '#8d9aa4') + '"><tspan x="0" y="28">' + esc(parts[0]) + '</tspan><tspan x="0" y="41">' + esc(parts.slice(1).join(' ')) + '</tspan></text>'
-        : '<text class="st-lbl" y="30" text-anchor="middle" font-size="' + fs + '" font-weight="800" fill="' + (unlocked ? '#12364f' : '#8d9aa4') + '">' + esc(lbl) + '</text>';
-      out += '<g class="' + cls + '" data-i="' + i + '" transform="translate(' + p[0] + ',' + p[1] + ')" role="button" tabindex="0" aria-label="' + esc('المرحلة ' + ar(i + 1) + ': ' + st.t) + '">' +
+        ? '<text class="st-lbl" text-anchor="middle" font-size="11.6" font-weight="800" fill="' + (unlocked ? '#12364f' : '#8d9aa4') + '"' + halo + '><tspan x="0" y="' + y1 + '">' + esc(parts[0]) + '</tspan><tspan x="0" y="' + y2 + '">' + esc(parts.slice(1).join(' ')) + '</tspan></text>'
+        : '<text class="st-lbl" y="' + y1 + '" text-anchor="middle" font-size="' + fs + '" font-weight="800" fill="' + (unlocked ? '#12364f' : '#8d9aa4') + '"' + halo + '>' + esc(lbl) + '</text>';
+      if (mdx || mdy) out += '<line x1="' + p[0].toFixed(1) + '" y1="' + p[1].toFixed(1) + '" x2="' + (p[0] + mdx).toFixed(1) + '" y2="' + (p[1] + mdy).toFixed(1) + '" stroke="#12364f" stroke-width="1.6" stroke-dasharray="3 3" opacity=".75"/><circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="#12364f"/>';
+      out += '<g class="' + cls + '" data-i="' + i + '" transform="translate(' + (p[0] + mdx) + ',' + (p[1] + mdy) + ')" role="button" tabindex="0" aria-label="' + esc('المرحلة ' + ar(i + 1) + ': ' + st.t) + '">' +
         '<rect x="-38" y="-20" width="76" height="70" fill="rgba(0,0,0,0)"/>' +
         (isNext ? '<circle class="ping" r="14" fill="none" stroke="#F2C94C" stroke-width="3"/>' : '') +
         '<circle class="st-dot" r="14" fill="' + fill + '" stroke="' + (isDone ? '#1e5b22' : (isNext ? '#b8860b' : '#12364f')) + '" stroke-width="2.5"' + (unlocked ? '' : ' stroke-dasharray="4 3"') + '/>' +
@@ -426,11 +442,15 @@
     const ex = S.exam, exOk = examUnlocked();
     const exCls = 'st st-exam' + (ex ? ' st-done' : '') + (exOk && !ex ? ' st-next' : '') + (exOk ? '' : ' st-lock');
     const exP = mdXY(EXAM_POS[0], EXAM_POS[1]);
-    out += '<g class="' + exCls + '" data-i="exam" transform="translate(' + exP[0].toFixed(1) + ',' + exP[1].toFixed(1) + ')" role="button" tabindex="0" aria-label="الامتحان الشامل">' +
+    let edx = 0, edy = 0;
+    for (let k = 0; k < MK_OFF.length; k++) {
+      if (markerFree(exP[0] + MK_OFF[k][0], exP[1] + MK_OFF[k][1] + 12, 112, 80)) { edx = MK_OFF[k][0]; edy = MK_OFF[k][1]; break; }
+    }
+    out += '<g class="' + exCls + '" data-i="exam" transform="translate(' + (exP[0] + edx).toFixed(1) + ',' + (exP[1] + edy).toFixed(1) + ')" role="button" tabindex="0" aria-label="الامتحان الشامل">' +
       '<rect x="-54" y="-26" width="108" height="80" fill="rgba(0,0,0,0)"/>' +
       '<circle r="21" fill="' + (ex ? '#2E7D32' : (exOk ? '#F2C94C' : '#e9e4d6')) + '" stroke="' + (ex ? '#1e5b22' : '#b8860b') + '" stroke-width="3"/>' +
       '<text y="7" text-anchor="middle" font-size="20" font-weight="900" fill="' + (ex ? '#ffffff' : (exOk ? '#3b2f00' : '#98a4ac')) + '">\u2605</text>' +
-      '<text class="st-lbl" y="38" text-anchor="middle" font-size="12" font-weight="900" fill="' + (exOk ? '#7a5c00' : '#8d9aa4') + '">الامتحان الشامل</text>' +
+      '<text class="st-lbl" y="40" text-anchor="middle" font-size="12" font-weight="900" fill="' + (exOk ? '#7a5c00' : '#8d9aa4') + '" stroke="#ffffff" stroke-width="3.6" paint-order="stroke" stroke-linejoin="round">الامتحان الشامل</text>' +
       '</g>';
     return out;
   }
@@ -688,15 +708,16 @@
   const MAP_ORDER = ['مضيق هرمز', 'مضيق باب المندب', 'مضيق جبل طارق', 'مضيق البسفور'];
   const HEART_D = 'M12 21s-7.2-4.7-9.5-9.2C.7 8.2 2.4 4.6 5.9 4.6c2.1 0 3.4 1.1 4.1 2.3.7-1.2 2-2.3 4.1-2.3 3.5 0 5.2 3.6 3.4 7.2C15.2 16.3 12 21 12 21z';
   /* تسميات مضبوطة يدويًا للدول الصغيرة والمتزاحمة: [خط الطول، خط العرض، الحجم، الدوران] */
+  const DROP_LBL = { CYP: 1 };
   const LABEL_FIX = {
     LBN: [35.9, 34.05, 9.6], PAL: [35.0, 31.2, 9.6], JOR: [37.2, 30.4, 9.6], KWT: [47.3, 29.4, 9],
-    QAT: [51.15, 25.1, 8.4], ARE: [54.9, 23.4, 9.6], DJI: [42.6, 11.6, 8.4], CYP: [33.0, 34.85, 8.6],
+    QAT: [51.15, 25.1, 8.4], ARE: [54.9, 23.4, 9.6], DJI: [42.6, 11.6, 8.4], CYP: [31.4, 35.3, 8.8],
     TWN: [121.0, 23.7, 8.6], BRN: [114.6, 4.5, 7.6], LKA: [80.7, 7.4, 8.2], NLD: [5.6, 52.6, 8.4],
     BEL: [4.6, 50.6, 8.2], CHE: [7.6, 46.6, 8.6], AUT: [14.3, 47.6, 8.4], CZE: [15.4, 49.9, 8.4],
     SVK: [19.3, 48.9, 8.2], HUN: [19.6, 47.0, 8.4], SVN: [14.9, 45.9, 7.4], HRV: [16.6, 45.4, 8.2],
     SRB: [20.8, 44.1, 8.4], BIH: [17.9, 44.3, 7.6], MNE: [19.2, 42.9, 7.4], MKD: [21.7, 41.5, 7.6],
-    ALB: [20.1, 40.7, 7.6], GRC: [22.0, 39.4, 9], MDA: [28.6, 47.4, 7.6], GEO: [43.6, 42.0, 8.2],
-    ARM: [44.9, 40.4, 7.6], AZE: [47.4, 40.3, 8.2], KGZ: [74.6, 41.6, 8.2], TJK: [72.4, 38.3, 8.2],
+    ALB: [20.1, 40.7, 7.6], GRC: [22.0, 39.4, 9], MDA: [28.6, 47.4, 7.6], GEO: [43.0, 42.6, 7.4],
+    ARM: [44.2, 40.9, 7.2], AZE: [48.6, 38.5, 7.2], KGZ: [74.6, 41.6, 8.2], TJK: [72.4, 38.3, 8.2],
     TKM: [58.9, 39.9, 8.4], UZB: [63.6, 42.0, 9], BTN: [90.2, 27.6, 7.4], NPL: [83.4, 28.4, 8.6],
     BGD: [90.0, 24.0, 8.2], KHM: [104.6, 12.6, 8.2], LAO: [102.4, 19.5, 8.2], VNM: [105.6, 21.8, 8.4],
     MYS: [113.8, 2.6, 8.4], EST: [25.9, 58.8, 7.6], LVA: [25.5, 57.2, 7.6], LTU: [24.1, 55.2, 7.6],
@@ -706,7 +727,7 @@
     IRQ: [43.3, 33.0, 10.5], IRN: [54.9, 32.2, 11], TUR: [34.5, 39.3, 11], IND: [79.4, 22.7, 12],
     CHN: [106.3, 32.5, 12.5], RUS: [95.0, 61.0, 12.5], KAZ: [68.7, 49.0, 10.5], MNG: [104.2, 46.0, 10],
     IDN: [101.9, -0.9, 10.5], JPN: [138.4, 36.1, 10], FRA: [2.6, 46.7, 11], ESP: [-3.5, 40.1, 11],
-    DEU: [9.7, 51.0, 10.5], ITA: [11.1, 44.7, 10], GBR: [-2.1, 54.4, 10], POL: [19.5, 52.0, 10],
+    DEU: [11.2, 50.8, 10.5], ITA: [11.1, 44.7, 10], GBR: [-2.1, 54.4, 10], POL: [19.5, 52.0, 10],
     UKR: [32.1, 49.7, 10.5]
   };
 
@@ -718,6 +739,7 @@
   }
 
   /* أسماء الدول كلها كنص فوق الخريطة (مش محروقة في الصورة) + أسماء البحار */
+  let LBL_BOXES = [];
   function mapLabels() {
     const placed = [];
     function fits(x, y, w, h) {
@@ -729,35 +751,99 @@
     }
     let out = '';
     MD.labels.slice().sort(function (a, b) { return (a.rank || 2) - (b.rank || 2); }).forEach(function (l) {
+      if (l.id === 'PAL' || DROP_LBL[l.id]) return;
       const fx = LABEL_FIX[l.id];
       const lon = fx ? fx[0] : l.lon, lat = fx ? fx[1] : l.lat;
       const size = fx ? fx[2] : (l.rank === 1 ? 9.6 : 8.4);
-      const p = mdXY(lon, lat);
-      const w = l.name.length * size * 0.62 + 6, h = size * 1.28;
-      if (!fits(p[0], p[1], w, h)) return;
-      placed.push([p[0], p[1], w, h]);
-      out += mapText(lon, lat, l.name, size, l.rank === 1 ? '#12364f' : '#6b7a83', fx && fx[3]);
+      const SZ = [size, size * 0.9, size * 0.8, size * 0.7, size * 0.6];
+      const OFF = [[0, 0]];
+      for (let rr = 1; rr <= 5; rr++) {
+        const st = rr * 0.75;
+        for (let a = 0; a < 12; a++) OFF.push([Math.cos(a * Math.PI / 6) * st, Math.sin(a * Math.PI / 6) * st * 0.8]);
+      }
+      let okp = null, oks = 0;
+      for (let si = 0; si < SZ.length && !okp; si++) {
+        for (let oi = 0; oi < OFF.length; oi++) {
+          const q = mdXY(lon + OFF[oi][0], lat + OFF[oi][1]);
+          const w = l.name.length * SZ[si] * 0.84 + 6, h = SZ[si] * 1.42;
+          if (fits(q[0], q[1], w, h)) { okp = [q[0], q[1], w, h, lon + OFF[oi][0], lat + OFF[oi][1]]; oks = SZ[si]; break; }
+        }
+      }
+      if (!okp) {
+        const q = mdXY(lon, lat);
+        okp = [q[0], q[1], l.name.length * SZ[3] * 0.84 + 6, SZ[3] * 1.42, lon, lat];
+        oks = SZ[3];
+      }
+      placed.push([okp[0], okp[1], okp[2], okp[3]]);
+      out += mapText(okp[4], okp[5], l.name, oks, l.rank === 1 ? '#12364f' : '#6b7a83', fx && fx[3]);
     });
-    [['المحيط الأطلنطي', -13.2, 44.5, 12, 0], ['البحر المتوسط', 17.5, 35.2, 12, 0],
-     ['البحر الأسود', 34.3, 43.2, 10.5, 0], ['بحر قزوين', 50.8, 41.8, 9.6, 0],
-     ['البحر الأحمر', 37.6, 19.4, 11, -70], ['الخليج العربي', 51.2, 27.6, 10, 0],
-     ['بحر العرب', 62.0, 14.0, 11, 0], ['المحيط الهندي', 72.0, 2.0, 11, 0],
-     ['المحيط القطبي الشمالي', 62.0, 71.5, 11, 0], ['بحر اليابان', 134.5, 40.5, 9.2, 0],
-     ['بحر الصين الجنوبي', 114.0, 14.5, 9.2, 0], ['خليج البنغال', 89.5, 15.0, 9.2, 0],
-     ['البحر البلطيق', 19.2, 57.4, 8.6, -60], ['بحر الشمال', 3.2, 56.2, 8.8, 0]
-    ].forEach(function (s) { out += mapText(s[1], s[2], s[0], s[3], '#0d4a63', s[4]); });
+    [['المحيط الأطلنطي', [[-13.2, 44.5], [-16.0, 40.0]], 12, 0],
+     ['البحر المتوسط', [[18.0, 36.8], [20.0, 36.9], [15.5, 36.6]], 12, 0],
+     ['البحر الأسود', [[34.3, 43.2], [35.5, 44.0]], 10.5, 0],
+     ['بحر قزوين', [[50.8, 41.8], [50.2, 44.0]], 9.6, 0],
+     ['البحر الأحمر', [[37.9, 20.6], [38.6, 18.4]], 11, -70],
+     ['الخليج العربي', [[50.2, 26.4], [49.6, 28.4]], 10, -60],
+     ['بحر العرب', [[62.0, 14.0], [63.5, 11.0]], 11, 0],
+     ['المحيط الهندي', [[72.0, 2.0], [76.0, -2.0]], 11, 0],
+     ['المحيط القطبي الشمالي', [[62.0, 71.5], [45.0, 71.0]], 11, 0],
+     ['بحر اليابان', [[134.5, 40.5], [135.5, 38.0]], 9.2, 0],
+     ['بحر الصين الجنوبي', [[114.0, 14.5], [116.0, 11.0]], 9.2, 0],
+     ['خليج البنغال', [[89.5, 15.0], [87.5, 12.0]], 9.2, 0],
+     ['البحر البلطيق', [[19.6, 57.9], [20.4, 59.5]], 8.6, -60],
+     ['بحر الشمال', [[1.0, 56.8], [-3.5, 58.0]], 8.8, 0]
+    ].forEach(function (s) {
+      const w0 = s[0].length * s[2] * 0.68 + 6, h0 = s[2] * 1.32;
+      for (let k = 0; k < s[1].length; k++) {
+        const p = mdXY(s[1][k][0], s[1][k][1]);
+        const w = s[3] ? h0 : w0, h = s[3] ? w0 : h0;
+        if (!fits(p[0], p[1], w, h)) continue;
+        placed.push([p[0], p[1], w, h]);
+        out += mapText(s[1][k][0], s[1][k][1], s[0], s[2], '#0d4a63', s[3]);
+        break;
+      }
+    });
     return out;
+  }
+
+  /* تكبير دلتا النيل — عشان فرعي رشيد ودمياط والدلتا يبانوا زي خرائط المدرسة */
+  function nileInset() {
+    const Z = MD.nile_zoom; if (!Z) return '';
+    const W = Z.w, H = Z.h + 30;
+    let s = '<g transform="translate(' + ((MD.w - W) / 2).toFixed(0) + ',' + (MD.h + 12) + ')" font-family="Cairo,sans-serif">' +
+      '<rect x="0" y="0" width="' + W + '" height="' + H + '" rx="14" fill="#dceef8" stroke="#12364f" stroke-width="2.6"/>' +
+      '<rect x="3" y="3" width="' + (W - 6) + '" height="' + (H - 6) + '" rx="12" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".7"/>' +
+      '<text x="' + (W / 2) + '" y="21" text-anchor="middle" font-size="13.5" font-weight="900" fill="#12364f">تكبير دلتا النيل</text>' +
+      '<g transform="translate(0,28)">' +
+      '<path d="' + Z.coast + '" fill="none" stroke="#9dc6dd" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round"/>' +
+      '<path d="' + Z.delta + '" fill="#9fd39b" stroke="#2f7d43" stroke-width="1.4" stroke-linejoin="round"/>' +
+      '<path d="' + Z.stem + '" fill="none" stroke="#1f6fa8" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="' + Z.rose + '" fill="none" stroke="#1f6fa8" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="' + Z.dami + '" fill="none" stroke="#1f6fa8" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>';
+    const MOV = { 'رشيد': [133.5, 79.5], 'دمياط': [171.5, 66.5] };
+    (Z.labels || []).forEach(function (l) {
+      const m = MOV[l.t] || [l.x, l.y];
+      s += '<circle cx="' + m[0] + '" cy="' + m[1] + '" r="2.6" fill="#12364f"/>' +
+        '<text x="' + m[0] + '" y="' + (m[1] - 6) + '" text-anchor="middle" font-size="9.6" font-weight="800" fill="#0b3a56" stroke="#ffffff" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round">' + l.t + '</text>';
+    });
+    return s + '</g></g>';
   }
 
   function palestineHeart() {
     const p = mdXY(35.0, 32.15);
-    return '<g transform="translate(' + (p[0] - 8).toFixed(1) + ',' + (p[1] - 7).toFixed(1) + ')">' +
+    const lt = mdXY(31.5, 32.45), a = mdXY(32.9, 32.4), b = mdXY(34.72, 32.15);
+    const c = mdXY(31.4, 35.3), ca = mdXY(32.05, 35.25), cb = mdXY(32.62, 35.1);
+    return '<line x1="' + ca[0].toFixed(1) + '" y1="' + ca[1].toFixed(1) + '" x2="' + cb[0].toFixed(1) + '" y2="' + cb[1].toFixed(1) + '" stroke="#12364f" stroke-width="1.1" stroke-linecap="round"/>' +
+      '<text x="' + c[0].toFixed(1) + '" y="' + c[1].toFixed(1) + '" text-anchor="middle" font-size="8.8" font-weight="800" fill="#12364f" font-family="Cairo,sans-serif" stroke="#ffffff" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">قبرص</text>' +
+      '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" stroke="#12364f" stroke-width="1.2" stroke-linecap="round"/>' +
+      '<text x="' + lt[0].toFixed(1) + '" y="' + lt[1].toFixed(1) + '" text-anchor="middle" font-size="10.6" font-weight="900" fill="#0b3a56" font-family="Cairo,sans-serif" stroke="#ffffff" stroke-width="3.4" paint-order="stroke" stroke-linejoin="round">فلسطين</text>' +
+      '<g transform="translate(' + (p[0] - 8).toFixed(1) + ',' + (p[1] - 7).toFixed(1) + ')">' +
       '<g class="ps-heart" transform="scale(.6)"><path d="' + HEART_D + '" fill="#e53935" stroke="#ffffff" stroke-width="2"/></g></g>';
   }
 
   function arabMapSVG(highlight, extra, withPins) {
-    let s = '<svg viewBox="0 0 ' + MD.w + ' ' + MD.h + '" role="img" aria-label="خريطة قارتي آسيا وأوروبا">' +
-      '<rect x="0" y="0" width="' + MD.w + '" height="' + MD.h + '" fill="#cfe9f4"/>';
+    const MH = MD.h + (MD.nile_zoom ? 262 : 0);
+    let s = '<svg viewBox="0 0 ' + MD.w + ' ' + MH + '" role="img" aria-label="خريطة قارتي آسيا وأوروبا">' +
+      '<rect x="0" y="0" width="' + MD.w + '" height="' + MH + '" fill="#cfe9f4"/>';
     MD.countries.forEach(function (c) {
       if (c.id === 'PAL') return;
       const fill = c.arab ? '#F7E4BC' : (c.cont === 'Europe' ? '#E3EEDD' : (c.cont === 'Asia' ? '#EFE6CE' : '#EAE4D6'));
@@ -769,9 +855,9 @@
     const pal = MD.countries.filter(function (c) { return c.id === 'PAL'; })[0];
     if (pal) s += '<path d="' + pal.d + '" fill="#8FC98F" stroke="#2f7d43" stroke-width="1.6"/>';
     if (MD.delta) s += '<path d="' + MD.delta + '" fill="#dbe9c4" stroke="#9cb884" stroke-width="0.6"/>';
-    (MD.nile || []).forEach(function (d) { s += '<path d="' + d + '" fill="none" stroke="#2b7dbb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'; });
+    (MD.nile || []).forEach(function (d, i) { s += '<path d="' + d + '" fill="none" stroke="#2b7dbb" stroke-width="' + (i === 0 ? 3.4 : 3.0) + '" stroke-linecap="round" stroke-linejoin="round"/>'; });
     (MD.canal || []).forEach(function (d) { s += '<path d="' + d + '" fill="none" stroke="#1f6fa8" stroke-width="2.2" stroke-dasharray="5 3"/>'; });
-    s += mapLabels() + palestineHeart();
+    s += mapLabels() + palestineHeart() + nileInset();
 
     if (withPins !== false) {
       s += MAP_ORDER.map(function (name, i) {
