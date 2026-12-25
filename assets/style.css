@@ -465,3 +465,35 @@ svg.ico{width:100%; height:100%; display:block}
   border-radius:99px; padding:4px 14px; font-weight:900; font-size:clamp(.62rem,2.6vw,.92rem);
   box-shadow:0 4px 12px rgba(0,0,0,.35)}
 @media(min-width:900px){ .cover-ov{padding-top:2.4%} }
+
+/* ---------- موبايل: آمن-إيريا + شريط علوي + سؤال التصنيف ---------- */
+html{scroll-padding-top:14px}
+#app{padding-top:calc(10px + env(safe-area-inset-top)); padding-bottom:calc(44px + env(safe-area-inset-bottom))}
+#topbar{top:calc(8px + env(safe-area-inset-top)); background:#fffdf7}
+body.in-question #topbar{position:static}
+.sort-hint{background:#fff8e1; border:2px solid var(--gold); border-radius:12px; padding:7px 10px;
+  font-size:.82rem; font-weight:800; color:#7a5c00; margin:2px 0 4px; text-align:center; line-height:1.5}
+.bin{min-height:140px; display:flex; flex-direction:column}
+.bin-items{display:flex; flex-direction:column; gap:6px; flex:1; min-height:46px}
+.bin-chip{display:flex; align-items:center; gap:6px; justify-content:space-between; background:#eef7ff;
+  border:2px solid #cfe3f2; border-radius:10px; padding:6px 8px; font-size:.8rem; font-weight:700; color:var(--navy)}
+.bin-chip b{font-weight:700; flex:1; text-align:right; line-height:1.4}
+.bin-chip.ok{background:#e8f7e9; border-color:#9ad3a0; color:#1e5b22}
+.bin-chip.bad{border-color:var(--red)}
+.bin-chip i{font-style:normal; font-size:.92rem; opacity:.8; padding:0 4px; cursor:pointer}
+.bin.active{border-color:var(--gold); background:#fff8e1}
+.bin.hot{border-color:#2E7D32; background:#eaf7ea; box-shadow:0 0 0 4px rgba(46,125,50,.15)}
+.sort-pool .m-item.dragging{opacity:.45}
+.drag-ghost{position:fixed; z-index:999; transform:translate(-50%,-50%); background:#fff8e1; border:3px solid var(--gold);
+  border-radius:14px; padding:8px 12px; font-weight:800; color:var(--navy); box-shadow:0 10px 24px rgba(0,0,0,.25);
+  pointer-events:none; font-size:.85rem; max-width:70vw; text-align:center}
+.pool-done{background:#e8f7e9; border-radius:12px; padding:8px 12px; color:#1e5b22; font-weight:800; font-size:.85rem}
+@media(max-width:430px){
+  #app{padding-left:10px; padding-right:10px}
+  #topbar{padding:6px 7px; border-radius:14px; gap:6px}
+  .sort-bins{gap:8px}
+  .bin{padding:6px; min-height:132px}
+  .bin h4{font-size:.8rem}
+  .m-item{font-size:.86rem; padding:9px 8px}
+  .sort-pool .m-item{flex:1 1 100%}
+}

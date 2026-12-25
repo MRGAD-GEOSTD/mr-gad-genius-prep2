@@ -315,8 +315,33 @@
     $$('.screen').forEach(s => s.classList.remove('active'));
     const el = document.getElementById(id); if (el) el.classList.add('active');
     $('#topbar').classList.toggle('hidden', id === 'screen-intro' || id === 'screen-signup');
+    document.body.classList.toggle('in-question', id === 'screen-question' || id === 'screen-stage');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
+  /* خطّاف اختبار داخلي — بيشتغل بس لو الرابط فيه #qa (مش بيأثر على اللعبة) */
+  if (location.hash === '#qa') {
+    window.__qa = {
+      jump: function (st, n) {
+        openStage(st);
+        const sm = $('#story-modal'); if (sm) sm.classList.add('hidden');
+        R.n = n; renderQuestion();
+        return R.list.length;
+      },
+      jumpTo: function (id) {
+        const q = G.questions.filter(function (x) { return x.id === id; })[0];
+        if (!q) return -1;
+        openStage(q.s);
+        const sm = $('#story-modal'); if (sm) sm.classList.add('hidden');
+        R.n = R.list.map(function (x) { return x.id; }).indexOf(id);
+        renderQuestion();
+        return R.n;
+      },
+      state: function () {
+        return { n: R.n, type: R.list[R.n] && R.list[R.n].t, next: !$('#btn-next').hidden };
+      }
+    };
+  }
+
   function paintHud() {
     $('#hud-stars b').textContent = ar(totalStars());
     $('#hud-points b').textContent = ar(S.points);
@@ -950,41 +975,130 @@
   function renderSort(q, area) {
     const pool = shuffle(q.items.map((it, i) => ({ t: it[0], b: it[1], i })));
     const placed = {};
-    area.innerHTML = '<div class="sort-pool" id="s-pool"></div>' +
+    let sel = null, done = false, suppressClick = false;
+
+    area.innerHTML = '<div class="sort-hint" id="sort-hint">دوس على الكارت اللي فوق (هيتحدد بالدهبي)، وبعدين دوس على القارة اللي تحته — أو اسحب الكارت باللمس وحطه جوه المربع.</div>' +
+      '<div class="sort-pool" id="s-pool"></div>' +
       '<div class="sort-bins">' + q.bins.map((b, i) =>
         '<div class="bin" data-b="' + i + '"><h4>' + esc(b) + '</h4><div class="bin-items" id="bin-' + i + '"></div></div>').join('') + '</div>';
-    let sel = null;
+
     function paint() {
       const p = $('#s-pool'); p.innerHTML = '';
-      pool.forEach(o => {
-        if (placed[o.i] !== undefined) return;
+      const left = pool.filter(o => placed[o.i] === undefined);
+      if (!left.length) p.innerHTML = '<div class="pool-done">كل العناصر اتوزعت ✓</div>';
+      left.forEach(o => {
         const b = document.createElement('button');
-        b.className = 'm-item' + (sel === o.i ? ' sel' : ''); b.textContent = o.t;
-        b.addEventListener('click', () => { sel = (sel === o.i ? null : o.i); sfx.tap(); paint(); });
+        b.className = 'm-item' + (sel === o.i ? ' sel' : '');
+        b.type = 'button';
+        b.textContent = o.t;
+        b.setAttribute('aria-pressed', sel === o.i ? 'true' : 'false');
+        b.addEventListener('click', function () {
+          if (done) return;
+          if (suppressClick) { suppressClick = false; return; }
+          sel = (sel === o.i ? null : o.i); sfx.tap(); paint();
+        });
+        attachDrag(b, o);
         p.appendChild(b);
       });
       q.bins.forEach((_, bi) => {
         const box = $('#bin-' + bi); box.innerHTML = '';
         pool.forEach(o => {
           if (placed[o.i] !== bi) return;
-          const s = document.createElement('span');
-          s.textContent = o.t; s.style.cursor = 'pointer';
-          s.addEventListener('click', () => { delete placed[o.i]; sel = null; paint(); });
-          box.appendChild(s);
+          const ok = q.items[o.i][1] === bi;
+          const chip = document.createElement('span');
+          chip.className = 'bin-chip' + (ok ? ' ok' : ' bad');
+          chip.dataset.i = o.i;
+          chip.innerHTML = '<b>' + esc(o.t) + '</b>' + (ok ? '<i>✓</i>' : '<i class="x">✕</i>');
+          if (!ok) {
+            const x = chip.querySelector('.x');
+            x.addEventListener('click', function (ev) {
+              ev.stopPropagation(); delete placed[o.i]; paint();
+            });
+          }
+          box.appendChild(chip);
         });
       });
       $$('#q-area .bin').forEach(bin => {
-        bin.onclick = (e) => {
-          if (e.target.tagName === 'SPAN') return;
-          if (sel === null) { toast('اختار عنصر الأول '); return; }
-          placed[sel] = +bin.dataset.b; sel = null; sfx.tap(); paint();
-          if (Object.keys(placed).length === q.items.length) {
-            const ok = q.items.every((it, i) => placed[i] === it[1]);
-            if (ok) succeed(q, 'تصنيف كامل صح!'); else fail(q);
-          }
+        bin.classList.toggle('active', sel !== null);
+        bin.onclick = function () {
+          if (done) return;
+          if (sel === null) { toast('دوس على كارت من فوق الأول، وبعدين دوس على القارة'); return; }
+          place(sel, +bin.dataset.b);
         };
       });
+      const hint = $('#sort-hint');
+      if (hint && done) hint.textContent = 'تمام! دوس على «السؤال اللي بعده» تحت.';
+      else if (hint) hint.textContent = sel === null
+        ? 'دوس على الكارت اللي فوق (هيتحدد بالدهبي)، وبعدين دوس على القارة اللي تحته — أو اسحب الكارت باللمس وحطه جوه المربع.'
+        : 'الكارت اتحدد ✓ — دوس دلوقتي على القارة اللي هو تبعها.';
     }
+
+    function place(i, bi) {
+      if (done) return;
+      sel = null;
+      placed[i] = bi;
+      const right = q.items[i][1] === bi;
+      paint();
+      if (!right) {
+        sfx.soft();
+        const bad = document.querySelector('.bin-chip.bad[data-i="' + i + '"]');
+        if (bad) bad.classList.add('shake');
+        toast('مش دي — جرّب القارة التانية');
+        setTimeout(function () {
+          if (placed[i] === bi) { delete placed[i]; paint(); }
+          fail(q);
+        }, 850);
+        return;
+      }
+      sfx.ok();
+      if (q.items.every((it, k) => placed[k] === it[1])) {
+        done = true; paint();
+        succeed(q, 'تصنيف كامل صح! كل عنصر في قارته.');
+      }
+    }
+
+    function attachDrag(el, o) {
+      el.addEventListener('pointerdown', function (ev) {
+        if (done) return;
+        const sx = ev.clientX, sy = ev.clientY;
+        let ghost = null, active = false;
+        function mv(e) {
+          if (!active && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) {
+            active = true;
+            ghost = document.createElement('div');
+            ghost.className = 'drag-ghost';
+            ghost.textContent = o.t;
+            document.body.appendChild(ghost);
+            el.classList.add('dragging');
+          }
+          if (active && ghost) {
+            ghost.style.left = e.clientX + 'px';
+            ghost.style.top = e.clientY + 'px';
+            const under = document.elementFromPoint(e.clientX, e.clientY);
+            const bin = under && under.closest ? under.closest('.bin') : null;
+            $$('#q-area .bin').forEach(b => b.classList.toggle('hot', b === bin));
+          }
+        }
+        function up(e) {
+          document.removeEventListener('pointermove', mv);
+          document.removeEventListener('pointerup', up);
+          document.removeEventListener('pointercancel', up);
+          if (ghost) ghost.remove();
+          el.classList.remove('dragging');
+          $$('#q-area .bin').forEach(b => b.classList.remove('hot'));
+          suppressClick = true;
+          setTimeout(function () { suppressClick = false; }, 60);
+          if (!active) { sel = (sel === o.i ? null : o.i); sfx.tap(); paint(); return; }
+          const under = document.elementFromPoint(e.clientX, e.clientY);
+          const bin = under && under.closest ? under.closest('.bin') : null;
+          if (bin) place(o.i, +bin.dataset.b); else paint();
+        }
+        document.addEventListener('pointermove', mv);
+        document.addEventListener('pointerup', up);
+        document.addEventListener('pointercancel', up);
+      });
+    }
+
     paint();
   }
 
