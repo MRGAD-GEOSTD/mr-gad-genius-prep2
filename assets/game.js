@@ -4,14 +4,14 @@
   const G = window.GAME;
   const T = G.teacher;
   const CFG = Object.assign({
-    grade: 'سادسة ابتدائي', gradeFull: 'الصف السادس الابتدائي',
+    grade: '', gradeFull: '',
     teacher: 'أ. محمد جمال جاد', brandLine: 'مهندس الدراسات · أ. محمد جمال جاد', phone: '01155661264',
     titleFull: 'عباقرة الدراسات مع مستر جاد',
     introSub: 'رحلة في قارتي آسيا وأوروبا — الصف الثاني الإعدادي',
     introNote: 'رحلة تفاعلية في منهج الدراسات الاجتماعية للصف الثاني الإعدادي: ١٢ محطة في أماكن حقيقية على خريطة قارتي آسيا وأوروبا، امتحان شامل، وشهادة باسم الطالب.',
     metaDesc: '', cover: 'assets/cover.jpg',
-    certLine: 'لعبة عباقرة الدراسات مع مستر جاد  —  الصف السادس الابتدائي',
-    siteUrl: 'mrgad-geostd.github.io/mr-gad-genius-g4',
+    certLine: 'لعبة عباقرة الدراسات مع مستر جاد',
+    siteUrl: '',
     storageKey: 'mrGadGeniusG4_v1'
   }, window.GAME_CONFIG || {});
   const STORE = CFG.storageKey;
@@ -336,6 +336,7 @@
         renderQuestion();
         return R.n;
       },
+      msg: function () { return certMessage(); },
       state: function () {
         return { n: R.n, type: R.list[R.n] && R.list[R.n].t, next: !$('#btn-next').hidden };
       }
@@ -1316,12 +1317,14 @@
     /* النجوم */
     ctx.fillStyle = '#8a6b00'; ctx.font = '700 25px Cairo, sans-serif';
     ctx.fillText('نجوم المراحل', W / 2, 718);
-    const stars = totalStars(), perRow = 14, gap = 44, r = 12;
-    for (let row = 0; row < 3; row++) {
-      const rowStars = Math.min(perRow, Math.max(0, stars - row * perRow));
-      const y = 750 + row * 30;
-      const startX = W / 2 + ((perRow - 1) * gap) / 2;
-      for (let i = 0; i < perRow; i++) drawStar(ctx, startX - i * gap, y, r, i < rowStars ? '#D4AC0D' : '#e8dcc0');
+    /* شبكة النجوم: بعدد MAX_STARS بالظبط، من اليمين للشمال، والنجمة بتتلوّن لو داخلة في العدّ */
+    const stars = Math.max(0, Math.min(totalStars(), MAX_STARS));
+    const perRow = Math.ceil(MAX_STARS / 3);
+    const gap = 40, r = 11;
+    const startX = W / 2 + ((perRow - 1) * gap) / 2;
+    for (let i = 0; i < MAX_STARS; i++) {
+      const row = Math.floor(i / perRow), col = i % perRow;
+      drawStar(ctx, startX - col * gap, 750 + row * 32, r, i < stars ? '#D4AC0D' : '#e8dcc0');
     }
 
     /* الختم */
@@ -1369,11 +1372,11 @@
     const exRaw = S.exam || { score: 0, total: G.exam.length, grade: '—' };
   const bestScore = Math.max(exRaw.score || 0, exRaw.best || 0);
   const ex = { score: bestScore, total: exRaw.total || G.exam.length, grade: exRaw.grade || '—' };
-    return 'السلام عليكم مستر جاد \nأنا ' + S.name + ' من الصف الرابع الابتدائي.\n' +
-      'خلصت لعبة «عباقرة الدراسات» \n' +
+    return 'السلام عليكم مستر جاد \nأنا ' + S.name + ' من ' + CFG.gradeFull + '.\n' +
+      'خلصت لعبة «عباقرة الدراسات» — ' + CFG.gradeFull + '\n' +
       'النجوم: ' + totalStars() + ' من ' + MAX_STARS + '\n' +
       'الامتحان الشامل: ' + ex.score + ' من ' + ex.total + ' — ' + ex.grade + '\n' +
-      'اللعبة: https://mrgad-geostd.github.io/mr-gad-genius-g4/';
+      'اللعبة: https://' + CFG.siteUrl + '/';
   }
   $('#btn-download') && $('#btn-download').addEventListener('click', () => {
     sfx.tap();
@@ -1395,9 +1398,9 @@
   $('#btn-share') && $('#btn-share').addEventListener('click', async () => {
     sfx.tap();
     const cv = $('#cert-canvas');
-    const text = 'أنا ' + S.name + ' وخلصت لعبة «عباقرة الدراسات مع مستر جاد»!  ' + totalStars() + ' نجمة ونتيجة الامتحان ' +
+    const text = 'أنا ' + S.name + ' من ' + CFG.gradeFull + ' وخلصت لعبة «عباقرة الدراسات مع مستر جاد»!  ' + totalStars() + ' نجمة ونتيجة الامتحان ' +
       (S.exam ? S.exam.score + '/' + S.exam.total : '—') + '. العبوا معايا:';
-    const url = 'https://mrgad-geostd.github.io/mr-gad-genius-g4/';
+    const url = 'https://' + CFG.siteUrl + '/';
     try {
       const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
       const file = new File([blob], 'شهادة-عباقرة-الدراسات.png', { type: 'image/png' });
